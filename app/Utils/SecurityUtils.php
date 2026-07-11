@@ -11,8 +11,8 @@ class SecurityUtils
 
     public function __construct()
     {
-        $this->key = defined('ENCRYPTION_KEY') ? ENCRYPTION_KEY : 'Your32ByteSecretKeyHere123456!!';
-        $this->cipher = defined('ENCRYPTION_CIPHER') ? ENCRYPTION_CIPHER : 'aes-256-cbc';
+        $this->key = ENCRYPTION_KEY;
+        $this->cipher = ENCRYPTION_CIPHER;
     }
 
     public function encrypt(string $data): string
@@ -68,6 +68,11 @@ class SecurityUtils
     public function generatePassword(int $length = 12): string
     {
         $chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()';
-        return substr(str_shuffle($chars), 0, $length);
+        $max = strlen($chars) - 1;
+        $result = '';
+        for ($i = 0; $i < $length; $i++) {
+            $result .= $chars[random_int(0, $max)];
+        }
+        return $result;
     }
 }

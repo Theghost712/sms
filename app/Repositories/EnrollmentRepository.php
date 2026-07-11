@@ -1,13 +1,11 @@
 <?php
-/**
- * Enrollment Repository
- */
 
 declare(strict_types=1);
 
 namespace App\Repositories;
 
 use App\Database\DatabaseConnection;
+use App\Utils\SecurityUtils;
 use App\Models\Enrollment;
 use PDO;
 use PDOException;
@@ -16,15 +14,14 @@ use RuntimeException;
 class EnrollmentRepository
 {
     private PDO $db;
+    private SecurityUtils $crypto;
 
-    public function __construct()
+    public function __construct(SecurityUtils $crypto)
     {
         $this->db = DatabaseConnection::getInstance()->getConnection();
+        $this->crypto = $crypto;
     }
 
-    /**
-     * Enroll student in course
-     */
     public function enroll(int $studentId, int $courseId): int
     {
         try {
@@ -50,9 +47,6 @@ class EnrollmentRepository
         }
     }
 
-    /**
-     * Update grade
-     */
     public function updateGrade(int $enrollmentId, ?float $grade): bool
     {
         try {
@@ -70,9 +64,6 @@ class EnrollmentRepository
         }
     }
 
-    /**
-     * Get student enrollments
-     */
     public function getStudentEnrollments(int $studentId): array
     {
         try {
@@ -93,9 +84,6 @@ class EnrollmentRepository
         }
     }
 
-    /**
-     * Get course enrollments with student details
-     */
     public function getCourseEnrollments(int $courseId): array
     {
         try {
@@ -108,7 +96,13 @@ class EnrollmentRepository
             $stmt = $this->db->prepare($sql);
             $stmt->execute([':course_id' => $courseId]);
 
-            return $stmt->fetchAll();
+            $enrollments = [];
+            while ($row = $stmt->fetch()) {
+                $row['student_name'] = $this->crypto->decrypt($row['student_name']);
+                $enrollments[] = $row;
+            }
+
+            return $enrollments;
 
         } catch (PDOException $e) {
             error_log('Course enrollments fetch failed: ' . $e->getMessage());
@@ -116,9 +110,6 @@ class EnrollmentRepository
         }
     }
 
-    /**
-     * Remove enrollment
-     */
     public function removeEnrollment(int $enrollmentId): bool
     {
         try {
@@ -130,26 +121,20 @@ class EnrollmentRepository
         }
     }
 
-    /**
-     * Get enrollment statistics
-     */
     public function getStatistics(): array
     {
         try {
             $stats = [];
             
-            // Total enrollments
             $stats['total_enrollments'] = (int)$this->db
                 ->query("SELECT COUNT(*) FROM enrollments")
                 ->fetchColumn();
 
-            // Average grade
             $stmt = $this->db->query(
                 "SELECT AVG(grade) FROM enrollments WHERE grade IS NOT NULL"
             );
             $stats['average_grade'] = round((float)$stmt->fetchColumn(), 2);
 
-            // Enrollments per course
             $stmt = $this->db->query(
                 "SELECT c.course_name, COUNT(e.id) as count 
                  FROM courses c 
@@ -168,22 +153,19 @@ class EnrollmentRepository
         }
     }
 
-    /**
-     * Check if student is enrolled in course
-     */
     public function isEnrolled(int $studentId, int $courseId): bool
     {
         try {
             $stmt = $this->db->prepare(
-                "SELECT COUNT(*) FROM enrollments 
-                 WHERE student_id = :student_id AND course_id = :course_id"
+                "SELECT EXISTS(SELECT 1 FROM enrollments 
+                 WHERE student_id = :student_id AND course_id = :course_id)"
             );
             $stmt->execute([
                 ':student_id' => $studentId,
                 ':course_id' => $courseId
             ]);
 
-            return (int)$stmt->fetchColumn() > 0;
+            return (bool)$stmt->fetchColumn();
 
         } catch (PDOException $e) {
             error_log('Enrollment check failed: ' . $e->getMessage());
@@ -191,9 +173,6 @@ class EnrollmentRepository
         }
     }
 
-    /**
-     * Bulk update grades
-     */
     public function bulkUpdateGrades(array $grades): bool
     {
         try {
@@ -204,9 +183,10 @@ class EnrollmentRepository
             );
 
             foreach ($grades as $enrollmentId => $grade) {
+                $gradeValue = ($grade === '' || $grade === null) ? null : (float)$grade;
                 $stmt->execute([
-                    ':grade' => $grade,
-                    ':id' => $enrollmentId
+                    ':grade' => $gradeValue,
+                    ':id' => (int)$enrollmentId
                 ]);
             }
 

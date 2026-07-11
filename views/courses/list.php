@@ -4,10 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta name="theme-color" content="#4A90E2">
+    <?php include VIEW_PATH . '/layouts/theme-head.php'; ?>
     <title>Courses - School Management</title>
-    <link rel="stylesheet" href="/assets/css/mobile-first.css">
-    <link rel="stylesheet" href="/assets/css/responsive-components.css">
 </head>
 <body class="safe-area-inset">
     <div class="app-container">
@@ -28,8 +26,10 @@
                 <?php endif; ?>
 
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--spacing-md);">
-                    <h2>Courses</h2>
-                    <a href="/?route=course-create" class="btn btn-primary" style="padding:0 var(--spacing-md);font-size:24px;">+</a>
+                    <h2>Courses (<?php echo $data['total']; ?>)</h2>
+                    <?php if (($_SESSION['user']['role'] ?? '') === 'Admin'): ?>
+                        <a href="/?route=course-create" class="btn btn-primary" style="padding:0 var(--spacing-md);font-size:24px;">+</a>
+                    <?php endif; ?>
                 </div>
 
                 <div class="course-list">
@@ -40,8 +40,15 @@
                             <div class="course-stats">
                                 <span><?php echo $item['student_count']; ?> students</span>
                                 <div>
-                                    <a href="/?route=course-edit&id=<?php echo $item['course']->getId(); ?>" style="color:var(--primary);text-decoration:none;margin-right:var(--spacing-sm);">Edit</a>
-                                    <a href="/?route=course-delete&id=<?php echo $item['course']->getId(); ?>" style="color:var(--danger);text-decoration:none;" onclick="return confirm('Delete this course?')">Delete</a>
+                                    <?php if (in_array(($_SESSION['user']['role'] ?? ''), ['Admin', 'Teacher'], true)): ?>
+                                        <a href="/?route=course-edit&id=<?php echo $item['course']->getId(); ?>" style="color:var(--primary);text-decoration:none;margin-right:var(--spacing-sm);">Edit</a>
+                                    <?php endif; ?>
+                                    <?php if (($_SESSION['user']['role'] ?? '') === 'Admin'): ?>
+                                        <form method="POST" action="/?route=course-delete&id=<?php echo $item['course']->getId(); ?>" style="display:inline;" onsubmit="return confirm('Delete this course?')">
+                                            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['csrf_token'] ?? ''); ?>">
+                                            <button type="submit" style="color:var(--danger);text-decoration:none;background:none;border:none;cursor:pointer;padding:0;">Delete</button>
+                                        </form>
+                                    <?php endif; ?>
                                 </div>
                             </div>
                         </div>

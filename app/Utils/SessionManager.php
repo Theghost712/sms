@@ -80,6 +80,7 @@ class SessionManager
         ];
         $_SESSION['logged_in'] = true;
         $_SESSION['login_time'] = time();
+        $_SESSION['last_activity'] = time();
     }
 
     /**
@@ -107,7 +108,59 @@ class SessionManager
     }
 
     /**
-     * Check if session is expired
+     * Check if user has a specific permission (uses cached permissions)
+     */
+    public function hasPermission(string $permission): bool
+    {
+        $user = $this->getUser();
+        if (!$user) return false;
+
+        $cacheKey = 'user_permissions_' . $user['id'];
+        $cached = $_SESSION[$cacheKey] ?? null;
+
+        if ($cached && $cached['expires'] > time()) {
+            foreach ($cached['permissions'] as $p) {
+                if ($p['name'] === $permission) return true;
+            }
+            return false;
+        }
+
+        // Fallback: load from DB
+        $roleRepo = new \App\Repositories\RoleRepository();
+        return $roleRepo->userHasPermission((int) $user['id'], $permission);
+    }
+
+    /**
+     * Check if user has any of the specified permissions
+     */
+    public function hasAnyPermission(string ...$permissions): bool
+    {
+        foreach ($permissions as $permission) {
+            if ($this->hasPermission($permission)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Get all permission names for the current user
+     */
+    public function getPermissionNames(): array
+    {
+        $user = $this->getUser();
+        if (!$user) return [];
+
+        $cacheKey = 'user_permissions_' . $user['id'];
+        $cached = $_SESSION[$cacheKey] ?? null;
+
+        if ($cached && $cached['expires'] > time()) {
+            return array_column($cached['permissions'], 'name');
+        }
+
+        return [];
+    }
+
+    /**
+     * Check if session is expired (absolute timeout - 8 hours)
      */
     public function isExpired(): bool
     {
@@ -116,6 +169,39 @@ class SessionManager
         }
         
         return (time() - $_SESSION['login_time']) > SESSION_LIFETIME;
+    }
+
+    /**
+     * Check if session is idle (no activity for 30 minutes)
+     */
+    public function isIdle(): bool
+    {
+        if (!isset($_SESSION['last_activity'])) {
+            return true;
+        }
+        
+        return (time() - $_SESSION['last_activity']) > IDLE_TIMEOUT;
+    }
+
+    /**
+     * Update last activity timestamp
+     */
+    public function updateActivity(): void
+    {
+        $_SESSION['last_activity'] = time();
+    }
+
+    /**
+     * Get seconds until idle timeout
+     */
+    public function getIdleTimeRemaining(): int
+    {
+        if (!isset($_SESSION['last_activity'])) {
+            return 0;
+        }
+        
+        $elapsed = time() - $_SESSION['last_activity'];
+        return max(0, IDLE_TIMEOUT - $elapsed);
     }
 
     /**

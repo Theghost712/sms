@@ -1,4 +1,5 @@
 <?php
+$pageTitle = 'Dashboard';
 $userName = htmlspecialchars($user['name'], ENT_QUOTES, 'UTF-8');
 ?>
 <!DOCTYPE html>
@@ -6,41 +7,33 @@ $userName = htmlspecialchars($user['name'], ENT_QUOTES, 'UTF-8');
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta name="theme-color" content="#4A90E2">
+    <?php include VIEW_PATH . '/layouts/theme-head.php'; ?>
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Dashboard - School Management System</title>
-    <link rel="stylesheet" href="/assets/css/mobile-first.css">
-    <link rel="stylesheet" href="/assets/css/responsive-components.css">
 </head>
 <body class="safe-area-inset">
+    <a href="#main-content" class="skip-to-content">Skip to content</a>
     <div class="app-container">
-        <!-- Header -->
-        <header class="app-header">
-            <div class="header-content">
-                <button class="hamburger-menu" onclick="toggleSidebar()" aria-label="Menu">
-                    <span></span><span></span><span></span>
-                </button>
-                <h1 class="app-title">Dashboard</h1>
-                <div class="user-avatar" onclick="toggleUserMenu()">
-                    <?php echo substr($userName, 0, 1); ?>
-                </div>
-            </div>
-            <div class="user-dropdown" id="userMenu" style="display:none;">
-                <div class="dropdown-item"><?php echo $userName; ?></div>
-                <div class="dropdown-item"><a href="/?route=logout">Logout</a></div>
-            </div>
-        </header>
+        <?php include VIEW_PATH . '/layouts/mobile-header.php'; ?>
 
-        <!-- Main Content -->
-        <main class="app-main">
+        <main class="app-main" id="main-content">
             <div class="content-wrapper">
-                <!-- Welcome Card -->
+                <?php if (!empty($flashMessages['success'])): ?>
+                    <?php foreach ($flashMessages['success'] as $msg): ?>
+                        <div class="toast show" style="position:static;margin-bottom:var(--spacing-sm);opacity:1;border-radius:var(--border-radius);background:var(--secondary);"><?php echo htmlspecialchars($msg); ?></div>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+                <?php if (!empty($flashMessages['error'])): ?>
+                    <?php foreach ($flashMessages['error'] as $msg): ?>
+                        <div class="toast show" style="position:static;margin-bottom:var(--spacing-sm);opacity:1;border-radius:var(--border-radius);background:var(--danger);"><?php echo htmlspecialchars($msg); ?></div>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+
                 <div class="mobile-card">
                     <h2>Welcome back, <?php echo $userName; ?>!</h2>
                     <p style="color: var(--text-secondary);">Today is <?php echo date('F j, Y'); ?></p>
                 </div>
 
-                <!-- Statistics Grid -->
                 <div class="dashboard-grid">
                     <div class="stat-card">
                         <div class="stat-value"><?php echo $stats['total_students']; ?></div>
@@ -61,7 +54,6 @@ $userName = htmlspecialchars($user['name'], ENT_QUOTES, 'UTF-8');
                 </div>
 
                 <?php if ($user['role'] === 'Admin'): ?>
-                <!-- Admin Quick Actions -->
                 <div class="mobile-card">
                     <h3>Quick Actions</h3>
                     <div style="display: flex; gap: var(--spacing-sm); margin-top: var(--spacing-sm);">
@@ -76,7 +68,6 @@ $userName = htmlspecialchars($user['name'], ENT_QUOTES, 'UTF-8');
                 <?php endif; ?>
 
                 <?php if ($user['role'] === 'Teacher'): ?>
-                <!-- Teacher Quick Actions -->
                 <div class="mobile-card">
                     <h3>Quick Actions</h3>
                     <div style="display: flex; gap: var(--spacing-sm); margin-top: var(--spacing-sm);">
@@ -90,7 +81,6 @@ $userName = htmlspecialchars($user['name'], ENT_QUOTES, 'UTF-8');
                 </div>
                 <?php endif; ?>
 
-                <!-- Recent Enrollments -->
                 <?php if (!empty($recentEnrollments)): ?>
                 <div class="mobile-card">
                     <h3>My Courses</h3>
@@ -116,48 +106,5 @@ $userName = htmlspecialchars($user['name'], ENT_QUOTES, 'UTF-8');
             </div>
         </main>
 
-        <!-- Bottom Navigation -->
-        <nav class="mobile-nav">
-            <div class="nav-items">
-                <a href="/?route=dashboard" class="nav-item active">
-                    <svg class="nav-icon" viewBox="0 0 24 24">
-                        <path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/>
-                    </svg>
-                    <span class="nav-label">Home</span>
-                </a>
-                <a href="/?route=courses" class="nav-item">
-                    <svg class="nav-icon" viewBox="0 0 24 24">
-                        <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
-                    </svg>
-                    <span class="nav-label">Courses</span>
-                </a>
-                <a href="/?route=students" class="nav-item">
-                    <svg class="nav-icon" viewBox="0 0 24 24">
-                        <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3z"/>
-                    </svg>
-                    <span class="nav-label">Students</span>
-                </a>
-                <a href="/?route=profile" class="nav-item">
-                    <svg class="nav-icon" viewBox="0 0 24 24">
-                        <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
-                    </svg>
-                    <span class="nav-label">Profile</span>
-                </a>
-            </div>
-        </nav>
-    </div>
-
-    <script src="/assets/js/mobile-gestures.js"></script>
-    <script>
-        function toggleUserMenu() {
-            const menu = document.getElementById('userMenu');
-            menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
-        }
-        
-        function toggleSidebar() {
-            // Implement sidebar toggle
-            showToast('Menu opened');
-        }
-    </script>
-</body>
-</html>
+        <?php include VIEW_PATH . '/layouts/sidebar.php'; ?>
+        <?php include VIEW_PATH . '/layouts/mobile-footer.php'; ?>

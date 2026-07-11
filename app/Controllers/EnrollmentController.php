@@ -9,7 +9,7 @@ use App\Repositories\CourseRepository;
 use App\Repositories\UserRepository;
 use App\Utils\SecurityUtils;
 use App\Utils\SessionManager;
-use App\Utils\Validator;
+use App\Utils\ActivityLogger;
 
 class EnrollmentController
 {
@@ -17,22 +17,19 @@ class EnrollmentController
     private CourseRepository $courseRepo;
     private UserRepository $userRepo;
     private SessionManager $session;
+    private ActivityLogger $logger;
 
     public function __construct(SecurityUtils $crypto)
     {
-        $this->enrollmentRepo = new EnrollmentRepository();
+        $this->enrollmentRepo = new EnrollmentRepository($crypto);
         $this->courseRepo = new CourseRepository();
         $this->userRepo = new UserRepository($crypto);
         $this->session = new SessionManager();
+        $this->logger = new ActivityLogger();
     }
 
     public function manage(): void
     {
-        if (!$this->session->isLoggedIn()) {
-            header('Location: /?route=login');
-            exit;
-        }
-
         $courseId = (int)($_GET['course_id'] ?? 0);
         $course = $courseId ? $this->courseRepo->findById($courseId) : null;
         $enrollments = $courseId ? $this->enrollmentRepo->getCourseEnrollments($courseId) : [];
@@ -45,52 +42,41 @@ class EnrollmentController
 
     public function enroll(): void
     {
-        if (!$this->session->isLoggedIn()) {
-            header('Location: /?route=login');
-            exit;
+        $studentId = (int)($_POST['student_id'] ?? 0);
+        $courseId = (int)($_POST['course_id'] ?? 0);
+
+        try {
+            $this->enrollmentRepo->enroll($studentId, $courseId);
+            $userId = $this->session->getUser()['id'] ?? null;
+            $this->logger->log($userId, 'STUDENT_ENROLLED', "Enrolled student {$studentId} in course {$courseId}");
+            $this->session->setFlash('success', 'Student enrolled successfully!');
+        } catch (\RuntimeException $e) {
+            $this->session->setFlash('error', $e->getMessage());
         }
 
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $studentId = (int)($_POST['student_id'] ?? 0);
-            $courseId = (int)($_POST['course_id'] ?? 0);
-
-            try {
-                $this->enrollmentRepo->enroll($studentId, $courseId);
-                $this->session->setFlash('success', 'Student enrolled successfully!');
-            } catch (\RuntimeException $e) {
-                $this->session->setFlash('error', $e->getMessage());
-            }
-        }
-
-        header('Location: /?route=enrollments&course_id=' . ($_POST['course_id'] ?? 0));
+        header('Location: /?route=enrollments&course_id=' . $courseId);
         exit;
     }
 
     public function unenroll(int $id): void
     {
-        if (!$this->session->isLoggedIn()) {
-            header('Location: /?route=login');
-            exit;
-        }
+        $courseId = (int)($_GET['course_id'] ?? 0);
 
         try {
             $this->enrollmentRepo->removeEnrollment($id);
+            $userId = $this->session->getUser()['id'] ?? null;
+            $this->logger->log($userId, 'ENROLLMENT_REMOVED', "Removed enrollment ID: {$id}");
             $this->session->setFlash('success', 'Enrollment removed.');
         } catch (\RuntimeException $e) {
             $this->session->setFlash('error', $e->getMessage());
         }
 
-        header('Location: /?route=enrollments&course_id=' . ($_GET['course_id'] ?? 0));
+        header('Location: /?route=enrollments&course_id=' . $courseId);
         exit;
     }
 
     public function grades(): void
     {
-        if (!$this->session->isLoggedIn()) {
-            header('Location: /?route=login');
-            exit;
-        }
-
         $courseId = (int)($_GET['course_id'] ?? 0);
         $course = $courseId ? $this->courseRepo->findById($courseId) : null;
         $enrollments = $courseId ? $this->enrollmentRepo->getCourseEnrollments($courseId) : [];
@@ -100,6 +86,8 @@ class EnrollmentController
             $grades = $_POST['grades'] ?? [];
             try {
                 $this->enrollmentRepo->bulkUpdateGrades($grades);
+                $userId = $this->session->getUser()['id'] ?? null;
+                $this->logger->log($userId, 'GRADES_UPDATED', "Updated grades for course {$courseId}");
                 $this->session->setFlash('success', 'Grades updated successfully!');
                 header('Location: /?route=grades&course_id=' . $courseId);
                 exit;

@@ -122,6 +122,20 @@
     background-size: 20px;
 }
 
+.search-input::placeholder {
+    color: #9CA3AF;
+}
+.search-input::-webkit-input-placeholder {
+    color: #9CA3AF;
+}
+.search-input::-moz-placeholder {
+    color: #9CA3AF;
+    opacity: 1;
+}
+.search-input::-ms-input-placeholder {
+    color: #9CA3AF;
+}
+
 /* Filter Chips */
 .filter-chips {
     display: flex;
@@ -275,8 +289,8 @@
 
 /* Print Styles */
 @media print {
-    .app-header,
-    .mobile-nav,
+    .top-navbar,
+    .bottom-nav,
     .fab {
         display: none;
     }

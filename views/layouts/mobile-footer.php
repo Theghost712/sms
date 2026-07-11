@@ -1,25 +1,43 @@
-    <nav class="mobile-nav">
+<?php
+/**
+ * Mobile Footer Navigation - Permission-based rendering
+ * Also serves as the JS footer include for all authenticated views
+ */
+$currentRoute = $_GET['route'] ?? '';
+?>
+    <nav class="bottom-nav">
         <div class="nav-items">
-            <a href="/?route=dashboard" class="nav-item <?php echo ($_GET['route'] ?? '') === 'dashboard' ? 'active' : ''; ?>">
+            <a href="/?route=dashboard" class="nav-item <?= $currentRoute === 'dashboard' ? 'active' : '' ?>">
                 <svg class="nav-icon" viewBox="0 0 24 24"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
                 <span class="nav-label">Home</span>
             </a>
-            <a href="/?route=courses" class="nav-item <?php echo ($_GET['route'] ?? '') === 'courses' ? 'active' : ''; ?>">
+
+            <?php if (has_permission('courses.view')): ?>
+            <a href="/?route=courses" class="nav-item <?= $currentRoute === 'courses' ? 'active' : '' ?>">
                 <svg class="nav-icon" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
                 <span class="nav-label">Courses</span>
             </a>
-            <a href="/?route=students" class="nav-item <?php echo ($_GET['route'] ?? '') === 'students' ? 'active' : ''; ?>">
-                <svg class="nav-icon" viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3z"/></svg>
-                <span class="nav-label">Students</span>
+            <?php endif; ?>
+
+            <?php if (has_any_permission('attendance.view', 'attendance.mark')): ?>
+            <a href="/?route=attendance" class="nav-item <?= $currentRoute === 'attendance' ? 'active' : '' ?>">
+                <svg class="nav-icon" viewBox="0 0 24 24"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z"/><path d="M9 10H7v2h2v-2zm4 0h-2v2h2v-2zm4 0h-2v2h2v-2z"/></svg>
+                <span class="nav-label">Attend</span>
             </a>
-            <a href="/?route=enrollments" class="nav-item <?php echo ($_GET['route'] ?? '') === 'enrollments' ? 'active' : ''; ?>">
-                <svg class="nav-icon" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 3c1.93 0 3.5 1.57 3.5 3.5S13.93 13 12 13s-3.5-1.57-3.5-3.5S10.07 6 12 6zm7 13H5v-.23c0-.62.28-1.2.76-1.58C7.47 15.82 9.64 15 12 15s4.53.82 6.24 2.19c.48.38.76.97.76 1.58V19z"/></svg>
-                <span class="nav-label">Enroll</span>
+            <?php endif; ?>
+
+            <?php if (has_any_permission('grades.view', 'grades.edit')): ?>
+            <a href="/?route=grades" class="nav-item <?= $currentRoute === 'grades' ? 'active' : '' ?>">
+                <svg class="nav-icon" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14z"/></svg>
+                <span class="nav-label">Grades</span>
             </a>
+            <?php endif; ?>
         </div>
     </nav>
 
-    <script src="/assets/js/mobile-gestures.js"></script>
-    <script src="/assets/js/app.js"></script>
+    <script src="<?= asset('/assets/js/mobile-gestures.js') ?>"></script>
+    <script src="<?= asset('/assets/js/app.js') ?>"></script>
+    <script src="<?= asset('/assets/js/theme-toggle.js') ?>"></script>
+    <script src="<?= asset('/assets/js/session-timeout.js') ?>"></script>
 </body>
 </html>

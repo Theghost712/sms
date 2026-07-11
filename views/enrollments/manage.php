@@ -4,9 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <?php include VIEW_PATH . '/layouts/theme-head.php'; ?>
     <title>Enrollments - School Management</title>
-    <link rel="stylesheet" href="/assets/css/mobile-first.css">
-    <link rel="stylesheet" href="/assets/css/responsive-components.css">
 </head>
 <body class="safe-area-inset">
     <div class="app-container">
@@ -61,7 +60,10 @@
                                         <td><?php echo htmlspecialchars($enrollment['student_email']); ?></td>
                                         <td><?php echo $enrollment['grade'] !== null ? $enrollment['grade'] . '%' : 'N/A'; ?></td>
                                         <td>
-                                            <a href="/?route=unenroll&id=<?php echo $enrollment['id']; ?>&course_id=<?php echo $course->getId(); ?>" style="color:var(--danger);text-decoration:none;" onclick="return confirm('Remove enrollment?')">Remove</a>
+                                            <form method="POST" action="/?route=unenroll&id=<?php echo $enrollment['id']; ?>&course_id=<?php echo $course->getId(); ?>" style="display:inline;" onsubmit="return confirm('Remove enrollment?')">
+                                                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['csrf_token'] ?? ''); ?>">
+                                                <button type="submit" style="color:var(--danger);text-decoration:none;background:none;border:none;cursor:pointer;padding:0;">Remove</button>
+                                            </form>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -71,6 +73,7 @@
 
                     <h3 style="margin:var(--spacing-md) 0 var(--spacing-sm);">Enroll New Student</h3>
                     <form method="POST" action="/?route=enroll" class="mobile-form" style="flex-direction:row;gap:var(--spacing-sm);">
+                        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['csrf_token'] ?? ''); ?>">
                         <input type="hidden" name="course_id" value="<?php echo $course->getId(); ?>">
                         <div class="form-group" style="flex:1;">
                             <select name="student_id" class="form-input" required>

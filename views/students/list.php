@@ -4,9 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <?php include VIEW_PATH . '/layouts/theme-head.php'; ?>
     <title>Students - School Management</title>
-    <link rel="stylesheet" href="/assets/css/mobile-first.css">
-    <link rel="stylesheet" href="/assets/css/responsive-components.css">
 </head>
 <body class="safe-area-inset">
     <div class="app-container">
@@ -25,7 +24,7 @@
                 <?php endif; ?>
 
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--spacing-md);">
-                    <h2>Students</h2>
+                    <h2>Students (<?php echo $data['total']; ?>)</h2>
                     <a href="/?route=student-create" class="btn btn-primary" style="padding:0 var(--spacing-md);font-size:24px;">+</a>
                 </div>
 
@@ -39,19 +38,30 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <?php foreach ($students as $student): ?>
+                            <?php foreach ($data['users'] as $student): ?>
                                 <tr>
                                     <td><?php echo htmlspecialchars($student->getName()); ?></td>
                                     <td><?php echo htmlspecialchars($student->getEmail()); ?></td>
                                     <td>
                                         <a href="/?route=student-edit&id=<?php echo $student->getId(); ?>" style="color:var(--primary);text-decoration:none;margin-right:var(--spacing-sm);">Edit</a>
-                                        <a href="/?route=student-delete&id=<?php echo $student->getId(); ?>" style="color:var(--danger);text-decoration:none;" onclick="return confirm('Delete this student?')">Delete</a>
+                                        <form method="POST" action="/?route=student-delete&id=<?php echo $student->getId(); ?>" style="display:inline;" onsubmit="return confirm('Delete this student?')">
+                                            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['csrf_token'] ?? ''); ?>">
+                                            <button type="submit" style="color:var(--danger);text-decoration:none;background:none;border:none;cursor:pointer;padding:0;">Delete</button>
+                                        </form>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>
+
+                <?php if ($data['pages'] > 1): ?>
+                <div style="display:flex;justify-content:center;gap:var(--spacing-sm);margin-top:var(--spacing-md);">
+                    <?php for ($i = 1; $i <= $data['pages']; $i++): ?>
+                        <a href="/?route=students&page=<?php echo $i; ?>" class="btn <?php echo $i === $data['current_page'] ? 'btn-primary' : 'btn-secondary'; ?>"><?php echo $i; ?></a>
+                    <?php endfor; ?>
+                </div>
+                <?php endif; ?>
             </div>
         </main>
         <?php include VIEW_PATH . '/layouts/sidebar.php'; ?>

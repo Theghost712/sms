@@ -14,6 +14,7 @@ class User
     private string $email;
     private string $password;
     private string $role;
+    private ?string $profilePhoto;
     private string $createdAt;
 
     public function __construct(array $data = [])
@@ -23,6 +24,7 @@ class User
         $this->email = $data['email'] ?? '';
         $this->password = $data['password'] ?? '';
         $this->role = $data['role'] ?? 'Student';
+        $this->profilePhoto = $data['profile_photo'] ?? null;
         $this->createdAt = $data['created_at'] ?? date('Y-m-d H:i:s');
     }
 
@@ -76,6 +78,16 @@ class User
         return $this->createdAt;
     }
 
+    public function getProfilePhoto(): ?string
+    {
+        return $this->profilePhoto;
+    }
+
+    public function setProfilePhoto(?string $profilePhoto): void
+    {
+        $this->profilePhoto = $profilePhoto;
+    }
+
     public function toArray(): array
     {
         return [
@@ -83,6 +95,7 @@ class User
             'name' => $this->name,
             'email' => $this->email,
             'role' => $this->role,
+            'profile_photo' => $this->profilePhoto,
             'created_at' => $this->createdAt
         ];
     }

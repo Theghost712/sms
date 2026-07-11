@@ -1,7 +1,4 @@
 <?php
-/**
- * Dashboard Controller
- */
 
 declare(strict_types=1);
 
@@ -19,40 +16,44 @@ class DashboardController
     private CourseRepository $courseRepo;
     private EnrollmentRepository $enrollmentRepo;
     private SessionManager $session;
+    private SecurityUtils $security;
 
     public function __construct(SecurityUtils $security)
     {
+        $this->security = $security;
         $this->userRepo = new UserRepository($security);
         $this->courseRepo = new CourseRepository();
-        $this->enrollmentRepo = new EnrollmentRepository();
+        $this->enrollmentRepo = new EnrollmentRepository($security);
         $this->session = new SessionManager();
     }
 
-    /**
-     * Dashboard index
-     */
     public function index(): void
     {
-        // Check authentication
-        if (!$this->session->isLoggedIn()) {
-            header('Location: /?route=login');
-            exit;
-        }
-
         $user = $this->session->getUser();
         
-        // Get statistics
         $stats = [
-            'total_students' => $this->userRepo->countByRole('Student'),
-            'total_teachers' => $this->userRepo->countByRole('Teacher'),
-            'total_courses' => $this->courseRepo->countAll(),
-            'enrollment_stats' => $this->enrollmentRepo->getStatistics()
+            'total_students' => 0,
+            'total_teachers' => 0,
+            'total_courses' => 0,
+            'enrollment_stats' => []
         ];
 
-        // Get recent enrollments
+        try {
+            $stats['total_students'] = $this->userRepo->countByRole('Student');
+            $stats['total_teachers'] = $this->userRepo->countByRole('Teacher');
+            $stats['total_courses'] = $this->courseRepo->countAll();
+            $stats['enrollment_stats'] = $this->enrollmentRepo->getStatistics();
+        } catch (\Exception $e) {
+            error_log('Dashboard stats fetch failed: ' . $e->getMessage());
+        }
+
         $recentEnrollments = [];
-        if ($user['role'] === 'Student') {
-            $recentEnrollments = $this->enrollmentRepo->getStudentEnrollments($user['id']);
+        if (($user['role'] ?? '') === 'Student') {
+            try {
+                $recentEnrollments = $this->enrollmentRepo->getStudentEnrollments((int)$user['id']);
+            } catch (\Exception $e) {
+                error_log('Dashboard enrollments fetch failed: ' . $e->getMessage());
+            }
         }
 
         $flashMessages = $this->session->getFlash();

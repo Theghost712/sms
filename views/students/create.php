@@ -4,9 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <?php include VIEW_PATH . '/layouts/theme-head.php'; ?>
     <title>Add Student - School Management</title>
-    <link rel="stylesheet" href="/assets/css/mobile-first.css">
-    <link rel="stylesheet" href="/assets/css/responsive-components.css">
 </head>
 <body class="safe-area-inset">
     <div class="app-container">
@@ -20,6 +19,7 @@
                 <?php endif; ?>
 
                 <form method="POST" action="/?route=student-create" class="mobile-form">
+                    <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['csrf_token'] ?? ''); ?>">
                     <div class="form-group">
                         <label class="form-label" for="name">Full Name</label>
                         <input type="text" id="name" name="name" class="form-input" placeholder="Student full name" required>

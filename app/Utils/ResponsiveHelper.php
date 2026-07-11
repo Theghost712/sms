@@ -96,7 +96,7 @@ class LayoutRenderer
         $html .= '</head>
 <body class="safe-area-inset">
     <div class="app-container">
-        <header class="app-header" role="banner">
+        <header class="top-navbar" role="banner">
             ' . $this->renderMobileHeader() . '
         </header>
         
@@ -106,7 +106,7 @@ class LayoutRenderer
             </div>
         </main>
         
-        <nav class="mobile-nav" role="navigation" aria-label="Main navigation">
+        <nav class="bottom-nav" role="navigation" aria-label="Main navigation">
             ' . $this->renderBottomNavigation() . '
         </nav>
     </div>

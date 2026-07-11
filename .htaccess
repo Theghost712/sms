@@ -9,7 +9,7 @@ RewriteEngine On
 Options -Indexes
 
 # Protect sensitive files
-<FilesMatch "\.(env|json|lock|md|sql)$">
+<FilesMatch "\.(env|lock|md|sql)$">
     Order allow,deny
     Deny from all
 </FilesMatch>

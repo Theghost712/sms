@@ -1,7 +1,4 @@
 <?php
-/**
- * Authentication Controller
- */
 
 declare(strict_types=1);
 
@@ -11,6 +8,11 @@ use App\Repositories\UserRepository;
 use App\Utils\SecurityUtils;
 use App\Utils\SessionManager;
 use App\Utils\Validator;
+use App\Utils\ActivityLogger;
+use App\Utils\CaptchaUtils;
+use App\Utils\EmailUtils;
+use App\Utils\SessionFingerprint;
+use App\Repositories\LoginAttemptRepository;
 use RuntimeException;
 
 class AuthController
@@ -18,17 +20,18 @@ class AuthController
     private UserRepository $userRepo;
     private SecurityUtils $security;
     private SessionManager $session;
+    private ActivityLogger $logger;
+    private LoginAttemptRepository $loginAttempts;
 
     public function __construct(SecurityUtils $security)
     {
         $this->security = $security;
         $this->userRepo = new UserRepository($security);
         $this->session = new SessionManager();
+        $this->logger = new ActivityLogger();
+        $this->loginAttempts = new LoginAttemptRepository();
     }
 
-    /**
-     * Handle login
-     */
     public function login(): void
     {
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -38,18 +41,13 @@ class AuthController
         }
     }
 
-    /**
-     * Process login form
-     */
     private function processLogin(): void
     {
         try {
-            // Validate CSRF token
             if (!$this->security->validateCSRFToken($_POST['csrf_token'] ?? '')) {
                 throw new RuntimeException('Invalid security token.');
             }
 
-            // Validate input
             $validator = new Validator();
             $validator->required('email', $_POST['email'] ?? '')
                       ->email('email', $_POST['email'] ?? '')
@@ -61,32 +59,49 @@ class AuthController
                 return;
             }
 
-            // Check login attempts
-            $attempts = $this->session->get('login_attempts', 0);
-            $lastAttempt = $this->session->get('last_login_attempt', 0);
+            $email = strtolower(trim($_POST['email']));
+            $ipAddress = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+            $attempts = $this->loginAttempts->getRecentAttempts($email);
 
-            if ($attempts >= MAX_LOGIN_ATTEMPTS && (time() - $lastAttempt) < LOGIN_TIMEOUT) {
-                $remainingTime = ceil((LOGIN_TIMEOUT - (time() - $lastAttempt)) / 60);
-                throw new RuntimeException("Too many attempts. Try again in {$remainingTime} minutes.");
+            if ($attempts >= MAX_LOGIN_ATTEMPTS) {
+                $lockoutRemaining = $this->loginAttempts->getLockoutRemaining($email);
+                if ($lockoutRemaining > 0) {
+                    $minutes = (int)ceil($lockoutRemaining / 60);
+                    throw new RuntimeException("Account locked. Try again in {$minutes} minute" . ($minutes !== 1 ? 's' : '') . ".");
+                }
             }
 
-            // Attempt authentication
-            $user = $this->userRepo->authenticate(
-                $_POST['email'],
-                $_POST['password']
-            );
+            if (!CaptchaUtils::verify($_POST['cf-turnstile-response'] ?? '')) {
+                throw new RuntimeException('CAPTCHA verification failed. Please try again.');
+            }
+
+            $user = $this->userRepo->authenticate($email, $_POST['password']);
 
             if (!$user) {
-                $this->session->set('login_attempts', $attempts + 1);
-                $this->session->set('last_login_attempt', time());
+                $this->loginAttempts->record($email, $ipAddress);
+                $this->logger->log(null, 'LOGIN_FAILED', "Failed login attempt for: {$email} from {$ipAddress}");
+                $remainingAttempts = MAX_LOGIN_ATTEMPTS - $this->loginAttempts->getRecentAttempts($email);
+                if ($remainingAttempts > 0 && $remainingAttempts <= 3) {
+                    throw new RuntimeException("Invalid email or password. {$remainingAttempts} attempt" . ($remainingAttempts !== 1 ? 's' : '') . " remaining before lockout.");
+                }
                 throw new RuntimeException('Invalid email or password.');
             }
 
-            // Login successful
-            $this->session->set('login_attempts', 0);
+            $this->loginAttempts->clearAttempts($email);
             $this->session->regenerate();
             $this->session->setUser($user->toArray());
+            SessionFingerprint::bind();
+            $this->security->generateCSRFToken();
             
+            $this->logger->log($user->getId(), 'LOGIN', 'User logged in successfully');
+
+            EmailUtils::sendLoginNotification(
+                $user->getEmail(),
+                $user->getName(),
+                $ipAddress,
+                $_SERVER['HTTP_USER_AGENT'] ?? ''
+            );
+
             $this->session->setFlash('success', 'Welcome back, ' . $user->getName() . '!');
             $this->redirect('/?route=dashboard');
 
@@ -96,9 +111,6 @@ class AuthController
         }
     }
 
-    /**
-     * Handle registration
-     */
     public function register(): void
     {
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -108,18 +120,13 @@ class AuthController
         }
     }
 
-    /**
-     * Process registration form
-     */
     private function processRegistration(): void
     {
         try {
-            // Validate CSRF token
             if (!$this->security->validateCSRFToken($_POST['csrf_token'] ?? '')) {
                 throw new RuntimeException('Invalid security token.');
             }
 
-            // Validate input
             $validator = new Validator();
             $validator->required('name', $_POST['name'] ?? '')
                       ->minLength('name', $_POST['name'] ?? '', 2)
@@ -128,7 +135,7 @@ class AuthController
                       ->required('password', $_POST['password'] ?? '')
                       ->minLength('password', $_POST['password'] ?? '', 8)
                       ->required('role', $_POST['role'] ?? '')
-                      ->inList('role', $_POST['role'] ?? '', ['Admin', 'Teacher', 'Student']);
+                      ->inList('role', $_POST['role'] ?? '', ALLOWED_REGISTRATION_ROLES);
 
             if (!$validator->passes()) {
                 $this->session->setFlash('error', $validator->getFirstError());
@@ -136,7 +143,10 @@ class AuthController
                 return;
             }
 
-            // Create user
+            if (!CaptchaUtils::verify($_POST['cf-turnstile-response'] ?? '')) {
+                throw new RuntimeException('CAPTCHA verification failed. Please try again.');
+            }
+
             $userId = $this->userRepo->create([
                 'name' => $_POST['name'],
                 'email' => $_POST['email'],
@@ -144,6 +154,7 @@ class AuthController
                 'role' => $_POST['role']
             ]);
 
+            $this->security->generateCSRFToken();
             $this->session->setFlash('success', 'Registration successful! Please login.');
             $this->redirect('/?route=login');
 
@@ -153,18 +164,12 @@ class AuthController
         }
     }
 
-    /**
-     * Handle logout
-     */
     public function logout(): void
     {
         $this->session->destroy();
         $this->redirect('/?route=login');
     }
 
-    /**
-     * Show login form
-     */
     private function showLoginForm(): void
     {
         $csrfToken = $this->security->generateCSRFToken();
@@ -173,9 +178,6 @@ class AuthController
         require_once VIEW_PATH . '/auth/login.php';
     }
 
-    /**
-     * Show registration form
-     */
     private function showRegistrationForm(): void
     {
         $csrfToken = $this->security->generateCSRFToken();
@@ -184,9 +186,6 @@ class AuthController
         require_once VIEW_PATH . '/auth/register.php';
     }
 
-    /**
-     * Redirect helper
-     */
     private function redirect(string $url): void
     {
         header("Location: {$url}");

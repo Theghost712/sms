@@ -4,9 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <?php include VIEW_PATH . '/layouts/theme-head.php'; ?>
     <title>Grades - School Management</title>
-    <link rel="stylesheet" href="/assets/css/mobile-first.css">
-    <link rel="stylesheet" href="/assets/css/responsive-components.css">
 </head>
 <body class="safe-area-inset">
     <div class="app-container">
@@ -42,6 +41,7 @@
                     </div>
 
                     <form method="POST" action="/?route=grades&course_id=<?php echo $course->getId(); ?>">
+                        <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['csrf_token'] ?? ''); ?>">
                         <div class="table-responsive">
                             <table class="mobile-table">
                                 <thead>
@@ -55,7 +55,7 @@
                                         <tr>
                                             <td><?php echo htmlspecialchars($enrollment['student_name']); ?></td>
                                             <td>
-                                                <input type="number" name="grades[<?php echo $enrollment['id']; ?>]" value="<?php echo $enrollment['grade']; ?>" min="0" max="100" step="0.5" class="form-input" style="width:90px;">
+                                                <input type="number" name="grades[<?php echo $enrollment['id']; ?>]" value="<?php echo $enrollment['grade'] ?? ''; ?>" min="0" max="100" step="0.5" class="form-input" style="width:90px;">
                                             </td>
                                         </tr>
                                     <?php endforeach; ?>

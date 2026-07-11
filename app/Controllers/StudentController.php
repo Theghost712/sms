@@ -8,30 +8,25 @@ use App\Repositories\UserRepository;
 use App\Utils\SecurityUtils;
 use App\Utils\SessionManager;
 use App\Utils\Validator;
+use App\Utils\ActivityLogger;
 
 class StudentController
 {
     private UserRepository $userRepo;
     private SessionManager $session;
-    private SecurityUtils $crypto;
+    private ActivityLogger $logger;
 
     public function __construct(SecurityUtils $crypto)
     {
-        $this->crypto = $crypto;
         $this->userRepo = new UserRepository($crypto);
         $this->session = new SessionManager();
+        $this->logger = new ActivityLogger();
     }
 
     public function index(): void
     {
-        if (!$this->session->isLoggedIn()) {
-            header('Location: /?route=login');
-            exit;
-        }
-
         $page = (int)($_GET['page'] ?? 1);
-        $data = $this->userRepo->getAll($page);
-        $students = array_filter($data['users'], fn($u) => $u->isStudent());
+        $data = $this->userRepo->findByRole('Student', $page);
         $flashMessages = $this->session->getFlash();
 
         require_once VIEW_PATH . '/students/list.php';
@@ -39,14 +34,10 @@ class StudentController
 
     public function create(): void
     {
-        if (!$this->session->isLoggedIn()) {
-            header('Location: /?route=login');
-            exit;
-        }
-
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $validator = new Validator();
             $validator->required('name', $_POST['name'] ?? '')
+                      ->minLength('name', $_POST['name'] ?? '', 2)
                       ->required('email', $_POST['email'] ?? '')
                       ->email('email', $_POST['email'] ?? '')
                       ->required('password', $_POST['password'] ?? '')
@@ -60,6 +51,8 @@ class StudentController
                         'password' => $_POST['password'],
                         'role' => 'Student'
                     ]);
+                    $userId = $this->session->getUser()['id'] ?? null;
+                    $this->logger->log($userId, 'STUDENT_CREATED', 'Created student: ' . $_POST['email']);
                     $this->session->setFlash('success', 'Student created successfully!');
                     header('Location: /?route=students');
                     exit;
@@ -77,11 +70,6 @@ class StudentController
 
     public function edit(int $id): void
     {
-        if (!$this->session->isLoggedIn()) {
-            header('Location: /?route=login');
-            exit;
-        }
-
         $user = $this->userRepo->findById($id);
 
         if (!$user || !$user->isStudent()) {
@@ -97,6 +85,8 @@ class StudentController
 
             try {
                 $this->userRepo->update($id, $data);
+                $userId = $this->session->getUser()['id'] ?? null;
+                $this->logger->log($userId, 'STUDENT_UPDATED', 'Updated student ID: ' . $id);
                 $this->session->setFlash('success', 'Student updated successfully!');
                 header('Location: /?route=students');
                 exit;
@@ -111,13 +101,10 @@ class StudentController
 
     public function delete(int $id): void
     {
-        if (!$this->session->isLoggedIn()) {
-            header('Location: /?route=login');
-            exit;
-        }
-
         try {
             $this->userRepo->delete($id);
+            $userId = $this->session->getUser()['id'] ?? null;
+            $this->logger->log($userId, 'STUDENT_DELETED', 'Deleted student ID: ' . $id);
             $this->session->setFlash('success', 'Student deleted successfully!');
         } catch (\RuntimeException $e) {
             $this->session->setFlash('error', $e->getMessage());

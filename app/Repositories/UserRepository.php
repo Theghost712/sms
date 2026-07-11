@@ -1,8 +1,4 @@
 <?php
-/**
- * User Repository
- * Handles all database operations for users with encryption
- */
 
 declare(strict_types=1);
 
@@ -26,9 +22,6 @@ class UserRepository
         $this->crypto = $crypto;
     }
 
-    /**
-     * Create new user with encrypted name
-     */
     public function create(array $data): int
     {
         try {
@@ -59,9 +52,6 @@ class UserRepository
         }
     }
 
-    /**
-     * Find user by ID with decrypted name
-     */
     public function findById(int $id): ?User
     {
         try {
@@ -83,9 +73,6 @@ class UserRepository
         }
     }
 
-    /**
-     * Find user by email
-     */
     public function findByEmail(string $email): ?User
     {
         try {
@@ -98,6 +85,7 @@ class UserRepository
                 return null;
             }
 
+            $user['name'] = $this->crypto->decrypt($user['name']);
             return new User($user);
 
         } catch (PDOException $e) {
@@ -106,9 +94,6 @@ class UserRepository
         }
     }
 
-    /**
-     * Authenticate user
-     */
     public function authenticate(string $email, string $password): ?User
     {
         $user = $this->findByEmail($email);
@@ -121,19 +106,14 @@ class UserRepository
             return null;
         }
 
-        // Check if password needs rehashing
         if ($this->crypto->needsRehash($user->getPassword())) {
             $newHash = $this->crypto->hashPassword($password);
             $this->updatePassword($user->getId(), $newHash);
         }
 
-        $user->setName($this->crypto->decrypt($user->getName()));
         return $user;
     }
 
-    /**
-     * Update user password
-     */
     private function updatePassword(int $userId, string $hashedPassword): void
     {
         try {
@@ -149,10 +129,66 @@ class UserRepository
         }
     }
 
-    /**
-     * Get all users by role
-     */
-    public function findByRole(string $role): array
+    public function updatePasswordById(int $userId, string $hashedPassword): void
+    {
+        $this->updatePassword($userId, $hashedPassword);
+    }
+
+    public function updatePasswordByEmail(string $email, string $hashedPassword): void
+    {
+        try {
+            $stmt = $this->db->prepare(
+                "UPDATE users SET password = :password WHERE email = :email"
+            );
+            $stmt->execute([
+                ':password' => $hashedPassword,
+                ':email' => $email
+            ]);
+        } catch (PDOException $e) {
+            error_log('Password update by email failed: ' . $e->getMessage());
+            throw new RuntimeException('Failed to update password.');
+        }
+    }
+
+    public function findByRole(string $role, int $page = 1, int $perPage = 20): array
+    {
+        try {
+            $offset = ($page - 1) * $perPage;
+
+            $countStmt = $this->db->prepare(
+                "SELECT COUNT(*) FROM users WHERE role = :role"
+            );
+            $countStmt->execute([':role' => $role]);
+            $total = (int)$countStmt->fetchColumn();
+
+            $stmt = $this->db->prepare(
+                "SELECT * FROM users WHERE role = :role ORDER BY created_at DESC LIMIT :limit OFFSET :offset"
+            );
+            $stmt->bindValue(':role', $role, PDO::PARAM_STR);
+            $stmt->bindValue(':limit', $perPage, PDO::PARAM_INT);
+            $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+            $stmt->execute();
+            
+            $users = [];
+            while ($row = $stmt->fetch()) {
+                $row['name'] = $this->crypto->decrypt($row['name']);
+                $users[] = new User($row);
+            }
+
+            return [
+                'users' => $users,
+                'total' => $total,
+                'pages' => ceil($total / $perPage),
+                'current_page' => $page
+            ];
+
+        } catch (PDOException $e) {
+            error_log('Users fetch by role failed: ' . $e->getMessage());
+            throw new RuntimeException('Failed to fetch users.');
+        }
+    }
+
+    public function findByRoleAll(string $role): array
     {
         try {
             $stmt = $this->db->prepare(
@@ -174,9 +210,6 @@ class UserRepository
         }
     }
 
-    /**
-     * Get all users with pagination
-     */
     public function getAll(int $page = 1, int $perPage = 20): array
     {
         try {
@@ -211,9 +244,6 @@ class UserRepository
         }
     }
 
-    /**
-     * Update user information
-     */
     public function update(int $id, array $data): bool
     {
         try {
@@ -230,9 +260,21 @@ class UserRepository
                 $params[':email'] = $data['email'];
             }
 
+            if (isset($data['password'])) {
+                $updates[] = "password = :password";
+                $params[':password'] = is_string($data['password']) && !str_starts_with($data['password'], '$2y$')
+                    ? $this->crypto->hashPassword($data['password'])
+                    : $data['password'];
+            }
+
             if (isset($data['role'])) {
                 $updates[] = "role = :role";
                 $params[':role'] = $data['role'];
+            }
+
+            if (array_key_exists('profile_photo', $data)) {
+                $updates[] = "profile_photo = :profile_photo";
+                $params[':profile_photo'] = $data['profile_photo'];
             }
 
             if (empty($updates)) {
@@ -250,9 +292,6 @@ class UserRepository
         }
     }
 
-    /**
-     * Delete user
-     */
     public function delete(int $id): bool
     {
         try {
@@ -264,9 +303,6 @@ class UserRepository
         }
     }
 
-    /**
-     * Get total count of users by role
-     */
     public function countByRole(string $role): int
     {
         try {

@@ -7,25 +7,23 @@ namespace App\Controllers;
 use App\Repositories\CourseRepository;
 use App\Utils\SessionManager;
 use App\Utils\Validator;
+use App\Utils\ActivityLogger;
 
 class CourseController
 {
     private CourseRepository $courseRepo;
     private SessionManager $session;
+    private ActivityLogger $logger;
 
     public function __construct()
     {
         $this->courseRepo = new CourseRepository();
         $this->session = new SessionManager();
+        $this->logger = new ActivityLogger();
     }
 
     public function index(): void
     {
-        if (!$this->session->isLoggedIn()) {
-            header('Location: /?route=login');
-            exit;
-        }
-
         $page = (int)($_GET['page'] ?? 1);
         $data = $this->courseRepo->getAll($page);
         $flashMessages = $this->session->getFlash();
@@ -35,11 +33,6 @@ class CourseController
 
     public function create(): void
     {
-        if (!$this->session->isLoggedIn()) {
-            header('Location: /?route=login');
-            exit;
-        }
-
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $validator = new Validator();
             $validator->required('course_name', $_POST['course_name'] ?? '')
@@ -51,6 +44,8 @@ class CourseController
                         'course_name' => $_POST['course_name'],
                         'course_code' => strtoupper($_POST['course_code'])
                     ]);
+                    $userId = $this->session->getUser()['id'] ?? null;
+                    $this->logger->log($userId, 'COURSE_CREATED', 'Created course: ' . $_POST['course_code']);
                     $this->session->setFlash('success', 'Course created successfully!');
                     header('Location: /?route=courses');
                     exit;
@@ -68,11 +63,6 @@ class CourseController
 
     public function edit(int $id): void
     {
-        if (!$this->session->isLoggedIn()) {
-            header('Location: /?route=login');
-            exit;
-        }
-
         $course = $this->courseRepo->findById($id);
 
         if (!$course) {
@@ -92,6 +82,8 @@ class CourseController
                         'course_name' => $_POST['course_name'],
                         'course_code' => strtoupper($_POST['course_code'])
                     ]);
+                    $userId = $this->session->getUser()['id'] ?? null;
+                    $this->logger->log($userId, 'COURSE_UPDATED', 'Updated course ID: ' . $id);
                     $this->session->setFlash('success', 'Course updated successfully!');
                     header('Location: /?route=courses');
                     exit;
@@ -109,13 +101,10 @@ class CourseController
 
     public function delete(int $id): void
     {
-        if (!$this->session->isLoggedIn()) {
-            header('Location: /?route=login');
-            exit;
-        }
-
         try {
             $this->courseRepo->delete($id);
+            $userId = $this->session->getUser()['id'] ?? null;
+            $this->logger->log($userId, 'COURSE_DELETED', 'Deleted course ID: ' . $id);
             $this->session->setFlash('success', 'Course deleted successfully!');
         } catch (\RuntimeException $e) {
             $this->session->setFlash('error', $e->getMessage());
