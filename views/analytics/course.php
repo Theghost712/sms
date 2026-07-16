@@ -3,6 +3,7 @@
  * Course Analytics - Individual course grade distribution
  */
 $pageTitle = 'Course Analytics - ' . htmlspecialchars($course['course_name']);
+$backUrl = '/?route=analytics';
 ?>
 
 <?php require VIEW_PATH . '/layouts/theme-head.php'; ?>

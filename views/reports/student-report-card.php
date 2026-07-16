@@ -3,6 +3,7 @@
  * Student Report Card - Screen view
  */
 $gradeClass = $stats['letter_grade'] !== 'N/A' ? strtolower($stats['letter_grade']) : '';
+$backUrl = '/?route=report-cards';
 ?>
 
 <?php require VIEW_PATH . '/layouts/theme-head.php'; ?>

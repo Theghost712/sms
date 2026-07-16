@@ -1,4 +1,5 @@
-<?php $pageTitle = 'Create Course'; ?>
+<?php $pageTitle = 'Create Course';
+$backUrl = '/?route=courses'; ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>

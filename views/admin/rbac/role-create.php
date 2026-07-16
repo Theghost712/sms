@@ -3,6 +3,7 @@
  * Create Role View
  */
 $pageTitle = 'Create Role';
+$backUrl = '/?route=admin-rbac-roles';
 ?>
 
 <?php require VIEW_PATH . '/layouts/theme-head.php'; ?>

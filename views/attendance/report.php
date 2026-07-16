@@ -1,5 +1,6 @@
 <?php
 $pageTitle = 'Attendance Report';
+$backUrl = '/?route=attendance';
 $userName = htmlspecialchars($user['name'], ENT_QUOTES, 'UTF-8');
 ?>
 <!DOCTYPE html>

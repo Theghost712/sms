@@ -3,6 +3,7 @@
  * Permissions Matrix View
  */
 $pageTitle = 'Permissions Matrix';
+$backUrl = '/?route=admin-rbac-roles';
 ?>
 
 <?php require VIEW_PATH . '/layouts/theme-head.php'; ?>

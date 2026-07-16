@@ -3,6 +3,7 @@
  * Student Analytics - Individual student grade trends
  */
 $pageTitle = 'Student Analytics - ' . htmlspecialchars($student['name']);
+$backUrl = '/?route=analytics';
 ?>
 
 <?php require VIEW_PATH . '/layouts/theme-head.php'; ?>

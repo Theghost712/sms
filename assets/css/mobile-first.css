@@ -174,6 +174,27 @@ body {
     transition: all 0.3s;
 }
 
+.header-back {
+    width: var(--touch-target);
+    height: var(--touch-target);
+    background: none;
+    border: none;
+    padding: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--white);
+    text-decoration: none;
+    border-radius: var(--border-radius);
+    transition: background 0.2s;
+    flex-shrink: 0;
+}
+
+.header-back:active {
+    background: rgba(255,255,255,0.15);
+}
+
 .app-title {
     font-size: var(--font-size-lg);
     font-weight: 600;

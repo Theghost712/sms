@@ -3,6 +3,7 @@
  * User Roles Management View
  */
 $pageTitle = 'Manage User Roles';
+$backUrl = '/?route=admin-rbac-roles';
 ?>
 
 <?php require VIEW_PATH . '/layouts/theme-head.php'; ?>

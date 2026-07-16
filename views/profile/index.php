@@ -1,4 +1,5 @@
-<?php $pageTitle = 'Profile'; ?>
+<?php $pageTitle = 'Profile';
+$backUrl = '/?route=dashboard'; ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>

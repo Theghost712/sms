@@ -1,4 +1,5 @@
-<?php $pageTitle = 'Edit Student'; ?>
+<?php $pageTitle = 'Edit Student';
+$backUrl = '/?route=students'; ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
